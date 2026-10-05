@@ -849,30 +849,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 modelGo = UnityEngine.Object.Instantiate(sourceObj);
                 modelGo.name = assetName;
                 SetLayerRecursively(modelGo, GetModelLayer());
-
-                // 影・当たり判定・パーティクルの既定をスタジオ配置向けに整える
-                foreach (var renderer in modelGo.GetComponentsInChildren<Renderer>())
-                {
-                    if (renderer != null && renderer.gameObject.name.Contains("castshadow"))
-                    {
-                        renderer.shadowCastingMode = ShadowCastingMode.Off;
-                    }
-                }
-                foreach (var collider in modelGo.GetComponentsInChildren<Collider>())
-                {
-                    if (collider != null)
-                    {
-                        collider.enabled = false;
-                    }
-                }
-                foreach (var particle in modelGo.GetComponentsInChildren<ParticleSystem>())
-                {
-                    if (particle != null)
-                    {
-                        var main = particle.main;
-                        main.loop = true;
-                    }
-                }
+                PrepareGamePrefabInstance(modelGo);
 
                 // Mesh/Material はアセットバンドル / Resources 所有のため破棄対象に積まない
                 return RegisterCreatedModel(
@@ -888,6 +865,35 @@ namespace COM3D2.ModItemExplorer.Plugin
                     UnityEngine.Object.Destroy(modelGo);
                 }
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// 公式 prefab を複製した直後に、影・当たり判定・パーティクルの既定をスタジオ配置向けに整える
+        /// </summary>
+        private static void PrepareGamePrefabInstance(GameObject modelGo)
+        {
+            foreach (var renderer in modelGo.GetComponentsInChildren<Renderer>())
+            {
+                if (renderer != null && renderer.gameObject.name.Contains("castshadow"))
+                {
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+            foreach (var collider in modelGo.GetComponentsInChildren<Collider>())
+            {
+                if (collider != null)
+                {
+                    collider.enabled = false;
+                }
+            }
+            foreach (var particle in modelGo.GetComponentsInChildren<ParticleSystem>())
+            {
+                if (particle != null)
+                {
+                    var main = particle.main;
+                    main.loop = true;
+                }
             }
         }
 
@@ -920,7 +926,9 @@ namespace COM3D2.ModItemExplorer.Plugin
             GameObject modelGo = null;
             try
             {
-                var data = MyRoomCustom.PlacementData.GetData(myRoomId);
+                // ゲームの PlacementData.GetData はキャッシュを汚すうえ未知の ID で Assert に落ちるため、
+                // 自前のローダーから引く (他環境のプリセットや未所持パックでは null)
+                var data = MyRoomObjectLoader.GetData(myRoomId);
                 if (data == null)
                 {
                     MTEUtils.LogWarning("マイルームオブジェクトが見つかりません。id={0}", myRoomId);
@@ -928,8 +936,15 @@ namespace COM3D2.ModItemExplorer.Plugin
                 }
 
                 var prefab = data.GetPrefab();
+                if (prefab == null)
+                {
+                    MTEUtils.LogWarning("マイルームオブジェクトのプレハブが見つかりません。id={0}", myRoomId);
+                    return null;
+                }
+
                 modelGo = UnityEngine.Object.Instantiate(prefab);
                 SetLayerRecursively(modelGo, GetModelLayer());
+                PrepareGamePrefabInstance(modelGo);
 
                 return RegisterCreatedModel(
                     modelGo, GetMyRoomFileName(myRoomId), group, visible, new List<UnityEngine.Object>(),
