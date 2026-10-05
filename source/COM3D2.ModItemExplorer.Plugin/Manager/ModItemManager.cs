@@ -231,7 +231,7 @@ namespace COM3D2.ModItemExplorer.Plugin
         private Dictionary<string, BgObjectInfo> _officialBgObjectInfoMap = new Dictionary<string, BgObjectInfo>(512, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>マイルームオブジェクトの配置名 (MYR_&lt;id&gt;) -> 情報。配置中アイテムの表示名解決に使う</summary>
-        private Dictionary<string, BgObjectInfo> _myRoomObjectInfoMap = new Dictionary<string, BgObjectInfo>(512, StringComparer.Ordinal);
+        private Dictionary<string, BgObjectInfo> _myRoomObjectInfoMap = new Dictionary<string, BgObjectInfo>(512, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>公式背景オブジェクトを置く Official 直下のフォルダ名</summary>
         public static readonly string OfficialBgObjectDirName = "背景オブジェクト";
@@ -1035,7 +1035,11 @@ namespace COM3D2.ModItemExplorer.Plugin
                 // マイルームも isOfficial だが、officialAssetName は prefab 名ではなく MYR_<id> なので先に分ける
                 if (item.info.myRoomId != 0)
                 {
-                    modelPlacerManager.CreateMyRoomObject(item.info.myRoomId, 0, true);
+                    // 失敗理由は CreateMyRoomObject 側でログ済み。履歴に積まないよう false を返す
+                    if (modelPlacerManager.CreateMyRoomObject(item.info.myRoomId, 0, true) == null)
+                    {
+                        return false;
+                    }
                 }
                 else if (item.info.isOfficial)
                 {
@@ -1655,10 +1659,28 @@ namespace COM3D2.ModItemExplorer.Plugin
             MTEUtils.LogDebug("[ModMenuItemManager] LoadOfficialBgObjectItems");
             loadState = LoadState.LoadOfficialBgObjectItems;
 
-            var infoList = OfficialBgObjectLoader.LoadAll();
+            _officialBgObjectInfoMap = RegisterOfficialBgObjectItems(
+                OfficialBgObjectDirName, OfficialBgObjectLoader.LoadAll());
+        }
 
-            // 配置中一覧の描画 (メインスレッド) が GetBgObjectInfo で毎フレーム引くため、
-            // 別の辞書に組み上げてから参照ごと差し替える
+        private void LoadOfficialMyRoomObjectItems()
+        {
+            MTEUtils.LogDebug("[ModMenuItemManager] LoadOfficialMyRoomObjectItems");
+            loadState = LoadState.LoadOfficialMyRoomObjectItems;
+
+            _myRoomObjectInfoMap = RegisterOfficialBgObjectItems(
+                OfficialMyRoomObjectDirName, MyRoomObjectLoader.LoadAll());
+        }
+
+        /// <summary>
+        /// 公式の背景オブジェクト類を Official/&lt;dirName&gt;/&lt;カテゴリ&gt;/ に登録し、
+        /// 配置名 (officialAssetName) -> 情報 の辞書を返す。
+        /// 配置中一覧の描画 (メインスレッド) が GetBgObjectInfo で毎フレーム引くため、
+        /// 呼び出し側は返った辞書を参照ごと差し替えること
+        /// </summary>
+        private Dictionary<string, BgObjectInfo> RegisterOfficialBgObjectItems(
+            string dirName, List<BgObjectInfo> infoList)
+        {
             var infoMap = new Dictionary<string, BgObjectInfo>(infoList.Count, StringComparer.OrdinalIgnoreCase);
 
             // 同一カテゴリ内で表示名が重複したときの逃がし先を決めるため、今回使った itemPath を覚えておく
@@ -1670,12 +1692,11 @@ namespace COM3D2.ModItemExplorer.Plugin
                 {
                     infoMap[info.officialAssetName] = info;
 
-                    var itemPath = MTEUtils.CombinePaths(
-                        OfficialDirName, OfficialBgObjectDirName, info.category, info.name);
+                    var itemPath = MTEUtils.CombinePaths(OfficialDirName, dirName, info.category, info.name);
                     if (!usedPaths.Add(itemPath))
                     {
                         itemPath = MTEUtils.CombinePaths(
-                            OfficialDirName, OfficialBgObjectDirName, info.category,
+                            OfficialDirName, dirName, info.category,
                             info.name + "_" + info.officialAssetName);
                         usedPaths.Add(itemPath);
                     }
@@ -1688,46 +1709,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 }
             }
 
-            _officialBgObjectInfoMap = infoMap;
-        }
-
-        private void LoadOfficialMyRoomObjectItems()
-        {
-            MTEUtils.LogDebug("[ModMenuItemManager] LoadOfficialMyRoomObjectItems");
-            loadState = LoadState.LoadOfficialMyRoomObjectItems;
-
-            var infoList = MyRoomObjectLoader.LoadAll();
-
-            // 配置中一覧の描画 (メインスレッド) が毎フレーム引くため、組み上げてから参照ごと差し替える
-            var infoMap = new Dictionary<string, BgObjectInfo>(infoList.Count, StringComparer.Ordinal);
-            var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var info in infoList)
-            {
-                try
-                {
-                    infoMap[info.officialAssetName] = info;
-
-                    var itemPath = MTEUtils.CombinePaths(
-                        OfficialDirName, OfficialMyRoomObjectDirName, info.category, info.name);
-                    if (!usedPaths.Add(itemPath))
-                    {
-                        // 同じカテゴリに同名の配置物があるため ID で見分ける
-                        itemPath = MTEUtils.CombinePaths(
-                            OfficialDirName, OfficialMyRoomObjectDirName, info.category,
-                            info.name + "_" + info.myRoomId);
-                        usedPaths.Add(itemPath);
-                    }
-
-                    GetOrCreateBgObjectItem(itemPath, info);
-                }
-                catch (Exception e)
-                {
-                    MTEUtils.LogException(e);
-                }
-            }
-
-            _myRoomObjectInfoMap = infoMap;
+            return infoMap;
         }
 
         private void LoadOfficialHandItems()

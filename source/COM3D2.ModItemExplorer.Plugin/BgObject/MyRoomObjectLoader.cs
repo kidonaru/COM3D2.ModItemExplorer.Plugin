@@ -11,7 +11,8 @@ namespace COM3D2.ModItemExplorer.Plugin
     /// ゲームの PlacementData.GetAllDatas 等は使わず、同じ手順で自前に読む。
     /// あちらの static キャッシュはマイルーム画面の中で作られる前提 (未所持の背景を外す処理が
     /// CreativeRoomManager の有無で変わり、Clear は画面終了時だけ) のため、外で先に作ると
-    /// ゲーム本体のマイルーム画面に未所持の背景が出てしまう
+    /// ゲーム本体のマイルーム画面に未所持の背景が出てしまう。
+    /// カテゴリ表 (GetCategoryName 等が作る) だけは共有するが、画面による違いが無いので無害
     /// </summary>
     public static class MyRoomObjectLoader
     {
@@ -35,14 +36,16 @@ namespace COM3D2.ModItemExplorer.Plugin
         /// </summary>
         public static void PrepareOnMainThread()
         {
+            _dataMap = null;
+            EnsureDataMap();
+
             try
             {
-                _dataMap = ReadDataMap();
                 _snapshot = CreateInfoList(_dataMap.Values);
             }
             catch (Exception e)
             {
-                MTEUtils.LogWarning("マイルームオブジェクト一覧の読み込みに失敗しました。");
+                MTEUtils.LogWarning("マイルームオブジェクト一覧の作成に失敗しました。");
                 MTEUtils.LogException(e);
             }
         }
@@ -60,23 +63,31 @@ namespace COM3D2.ModItemExplorer.Plugin
         /// </summary>
         public static MyRoomCustom.PlacementData.Data GetData(int myRoomId)
         {
-            if (_dataMap == null)
-            {
-                try
-                {
-                    _dataMap = ReadDataMap();
-                }
-                catch (Exception e)
-                {
-                    MTEUtils.LogWarning("マイルームオブジェクト一覧の読み込みに失敗しました。");
-                    MTEUtils.LogException(e);
-                    // 失敗した 1 回で諦め、配置のたびに読み直してログを重ねないようにする
-                    _dataMap = new Dictionary<int, MyRoomCustom.PlacementData.Data>();
-                }
-            }
+            EnsureDataMap();
 
             MyRoomCustom.PlacementData.Data data;
             return _dataMap.TryGetValue(myRoomId, out data) ? data : null;
+        }
+
+        /// <summary>未読込なら配置物データを読む。失敗しても空の表を入れ、以後 null にはしない</summary>
+        private static void EnsureDataMap()
+        {
+            if (_dataMap != null)
+            {
+                return;
+            }
+
+            try
+            {
+                _dataMap = ReadDataMap();
+            }
+            catch (Exception e)
+            {
+                MTEUtils.LogWarning("マイルームオブジェクト一覧の読み込みに失敗しました。");
+                MTEUtils.LogException(e);
+                // 失敗した 1 回で諦め、配置のたびに読み直してログを重ねないようにする
+                _dataMap = new Dictionary<int, MyRoomCustom.PlacementData.Data>();
+            }
         }
 
         /// <summary>PlacementData.CreateData と同じ手順で、有効 ID の配置物データを読む</summary>
@@ -99,12 +110,21 @@ namespace COM3D2.ModItemExplorer.Plugin
 
                 foreach (var id in enabledIds.OrderBy(id => id))
                 {
-                    // nei に行が無い ID は drawName が null・categoryID が 0 のまま返ってくる。
-                    // categoryID 0 は GetCategoryName で Assert に落ちるため、ここで捨てる
-                    var data = new MyRoomCustom.PlacementData.Data(id, csvParser);
-                    if (!string.IsNullOrEmpty(data.drawName))
+                    try
                     {
-                        result[id] = data;
+                        // nei に行が無い ID は drawName が null・categoryID が 0 のまま返ってくる。
+                        // categoryID 0 は GetCategoryName で Assert に落ちるため、ここで捨てる
+                        var data = new MyRoomCustom.PlacementData.Data(id, csvParser);
+                        if (!string.IsNullOrEmpty(data.drawName))
+                        {
+                            result[id] = data;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        // カテゴリ表に無いカテゴリ名の行はゲーム側の Assert で例外になる。その 1 件だけ飛ばす
+                        MTEUtils.LogWarning("マイルームオブジェクトの読み込みに失敗しました。id={0}", id);
+                        MTEUtils.LogException(e);
                     }
                 }
             }

@@ -30,8 +30,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 var thumbnailFileName = info?.thumbnailFileName;
                 if (!string.IsNullOrEmpty(thumbnailFileName))
                 {
-                    // 読み込み完了までは null が返るので、その間は共通アイコンで埋めて次のフレームで引き直す。
-                    // 読み込みに失敗した場合も TextureManager が null をキャッシュするため、再要求は出ない
+                    // 読み込み完了までは null が返るので、その間は共通アイコンで埋めて次のフレームで引き直す
                     var texture = textureManager.GetTexture(thumbnailFileName);
                     if (texture == null)
                     {
