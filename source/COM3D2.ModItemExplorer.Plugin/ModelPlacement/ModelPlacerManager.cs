@@ -85,6 +85,11 @@ namespace COM3D2.ModItemExplorer.Plugin
             selfPlacer.CreateGameModel(assetName, group, visible);
         }
 
+        public void CreateMyRoomObject(int myRoomId, int group, bool visible)
+        {
+            selfPlacer.CreateMyRoomObject(myRoomId, group, visible);
+        }
+
         public void DeleteModel(StudioModelStatWrapper model)
         {
             if (model == null)

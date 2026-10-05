@@ -188,6 +188,7 @@ namespace COM3D2.ModItemExplorer.Plugin
             LoadOfficialMenuItems,
             LoadOfficialAnmItems,
             LoadOfficialBgObjectItems,
+            LoadOfficialMyRoomObjectItems,
             LoadOfficialHandItems,
             LoadModItems,
             LoadModBgObjectItems,
@@ -229,8 +230,14 @@ namespace COM3D2.ModItemExplorer.Plugin
         /// <summary>公式背景オブジェクトの配置名 (officialAssetName) -> 情報。配置中アイテムの表示名解決に使う</summary>
         private Dictionary<string, BgObjectInfo> _officialBgObjectInfoMap = new Dictionary<string, BgObjectInfo>(512, StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>マイルームオブジェクトの配置名 (MYR_&lt;id&gt;) -> 情報。配置中アイテムの表示名解決に使う</summary>
+        private Dictionary<string, BgObjectInfo> _myRoomObjectInfoMap = new Dictionary<string, BgObjectInfo>(512, StringComparer.Ordinal);
+
         /// <summary>公式背景オブジェクトを置く Official 直下のフォルダ名</summary>
         public static readonly string OfficialBgObjectDirName = "背景オブジェクト";
+
+        /// <summary>マイルームカスタムの配置物を置く Official 直下のフォルダ名</summary>
+        public static readonly string OfficialMyRoomObjectDirName = "マイルームオブジェクト";
 
         /// <summary>ハンドアイテムを置く Official 直下のフォルダ名</summary>
         public static readonly string OfficialHandItemDirName = "ハンドアイテム";
@@ -319,6 +326,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 {
                     LoadOfficialMenuFileNameList();
                     OfficialBgObjectLoader.PrepareOnMainThread();
+                    MyRoomObjectLoader.PrepareOnMainThread();
                 }
                 catch (Exception e)
                 {
@@ -352,6 +360,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                         LoadOfficialMenuItems();
                         LoadOfficialAnmItems();
                         LoadOfficialBgObjectItems();
+                        LoadOfficialMyRoomObjectItems();
                         LoadOfficialHandItems();
                         ValidateItemChildren(officialRootItem);
                         SortItemChildren(officialRootItem);
@@ -1023,7 +1032,12 @@ namespace COM3D2.ModItemExplorer.Plugin
                         SelfModelPlacer.PluginName, pluginName);
                 }
 
-                if (item.info.isOfficial)
+                // マイルームも isOfficial だが、officialAssetName は prefab 名ではなく MYR_<id> なので先に分ける
+                if (item.info.myRoomId != 0)
+                {
+                    modelPlacerManager.CreateMyRoomObject(item.info.myRoomId, 0, true);
+                }
+                else if (item.info.isOfficial)
                 {
                     modelPlacerManager.CreateOfficialBgObject(item.info.officialAssetName, 0, true);
                 }
@@ -1677,6 +1691,45 @@ namespace COM3D2.ModItemExplorer.Plugin
             _officialBgObjectInfoMap = infoMap;
         }
 
+        private void LoadOfficialMyRoomObjectItems()
+        {
+            MTEUtils.LogDebug("[ModMenuItemManager] LoadOfficialMyRoomObjectItems");
+            loadState = LoadState.LoadOfficialMyRoomObjectItems;
+
+            var infoList = MyRoomObjectLoader.LoadAll();
+
+            // 配置中一覧の描画 (メインスレッド) が毎フレーム引くため、組み上げてから参照ごと差し替える
+            var infoMap = new Dictionary<string, BgObjectInfo>(infoList.Count, StringComparer.Ordinal);
+            var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var info in infoList)
+            {
+                try
+                {
+                    infoMap[info.officialAssetName] = info;
+
+                    var itemPath = MTEUtils.CombinePaths(
+                        OfficialDirName, OfficialMyRoomObjectDirName, info.category, info.name);
+                    if (!usedPaths.Add(itemPath))
+                    {
+                        // 同じカテゴリに同名の配置物があるため ID で見分ける
+                        itemPath = MTEUtils.CombinePaths(
+                            OfficialDirName, OfficialMyRoomObjectDirName, info.category,
+                            info.name + "_" + info.myRoomId);
+                        usedPaths.Add(itemPath);
+                    }
+
+                    GetOrCreateBgObjectItem(itemPath, info);
+                }
+                catch (Exception e)
+                {
+                    MTEUtils.LogException(e);
+                }
+            }
+
+            _myRoomObjectInfoMap = infoMap;
+        }
+
         private void LoadOfficialHandItems()
         {
             MTEUtils.LogDebug("[ModMenuItemManager] LoadOfficialHandItems");
@@ -2032,7 +2085,8 @@ namespace COM3D2.ModItemExplorer.Plugin
 
         /// <summary>
         /// 配置データのファイル名から背景オブジェクトの情報を引く。
-        /// Mod は .asset_bg のファイル名、公式は拡張子なしの prefab / アセットバンドル名で引く。
+        /// Mod は .asset_bg のファイル名、公式は拡張子なしの prefab / アセットバンドル名、
+        /// マイルームは MYR_&lt;id&gt; で引く。
         /// 該当しない、または一覧から消えている場合は null
         /// </summary>
         public BgObjectInfo GetBgObjectInfo(string fileName)
@@ -2042,7 +2096,12 @@ namespace COM3D2.ModItemExplorer.Plugin
                 return _bgObjectInfoMap.GetOrDefault(Path.GetFileNameWithoutExtension(fileName));
             }
 
-            if (SelfModelPlacer.ResolvePlacementType(fileName) == ModelPlacementType.Prefab)
+            var placementType = SelfModelPlacer.ResolvePlacementType(fileName);
+            if (placementType == ModelPlacementType.MyRoom)
+            {
+                return _myRoomObjectInfoMap.GetOrDefault(fileName);
+            }
+            if (placementType == ModelPlacementType.Prefab)
             {
                 return _officialBgObjectInfoMap.GetOrDefault(fileName);
             }
@@ -2103,7 +2162,7 @@ namespace COM3D2.ModItemExplorer.Plugin
 
         /// <summary>
         /// 配置中モデルのサムネ。背景オブジェクトは menu を持たないため、
-        /// アイテム一覧 (BgObjectItem.thum) と同じ共通アイコンへフォールバックする
+        /// アイテム一覧 (BgObjectItem.thum) と同じくサムネイル (マイルームのみ) か共通アイコンを出す
         /// </summary>
         public Texture2D GetModelThum(StudioModelStatWrapper model)
         {
@@ -2121,6 +2180,15 @@ namespace COM3D2.ModItemExplorer.Plugin
 
             if (IsBgObjectModelFileName(fileName))
             {
+                var thumbnailFileName = GetBgObjectInfo(fileName)?.thumbnailFileName;
+                if (!string.IsNullOrEmpty(thumbnailFileName))
+                {
+                    var thumbnail = TextureManager.instance.GetTexture(thumbnailFileName);
+                    if (thumbnail != null)
+                    {
+                        return thumbnail;
+                    }
+                }
                 return PluginInfo.BgObjectIconTexture;
             }
 
