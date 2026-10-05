@@ -118,6 +118,7 @@
     <Compile Include="BgObject\BgObjectInfo.cs" />
     <Compile Include="BgObject\BgObjectItem.cs" />
     <Compile Include="BgObject\BgObjectNeiLoader.cs" />
+    <Compile Include="BgObject\MyRoomObjectLoader.cs" />
     <Compile Include="BgObject\OfficialBgObjectLoader.cs" />
     <Compile Include="HandItem\HandItemInfo.cs" />
     <Compile Include="HandItem\HandItemNeiLoader.cs" />

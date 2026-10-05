@@ -932,7 +932,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 SetLayerRecursively(modelGo, GetModelLayer());
 
                 return RegisterCreatedModel(
-                    modelGo, "MYR_" + myRoomId, group, visible, new List<UnityEngine.Object>(),
+                    modelGo, GetMyRoomFileName(myRoomId), group, visible, new List<UnityEngine.Object>(),
                     keepPrefabTransform: true);
             }
             catch (Exception e)
@@ -1899,6 +1899,12 @@ namespace COM3D2.ModItemExplorer.Plugin
             return string.IsNullOrEmpty(Path.GetExtension(fileName))
                 ? ModelPlacementType.Prefab
                 : ModelPlacementType.Mod;
+        }
+
+        /// <summary>マイルームオブジェクトの配置ファイル名 ("MYR_&lt;id&gt;")</summary>
+        internal static string GetMyRoomFileName(int myRoomId)
+        {
+            return MyRoomFileNamePrefix + myRoomId;
         }
 
         /// <summary>"MYR_&lt;id&gt;" 形式のファイル名から配置データ ID を取り出す。該当しなければ 0</summary>
