@@ -2143,38 +2143,39 @@ namespace COM3D2.ModItemExplorer.Plugin
         }
 
         /// <summary>
-        /// 配置中モデルのサムネ。背景オブジェクトは menu を持たないため、
-        /// アイテム一覧 (BgObjectItem.thum) と同じくサムネイル (マイルームのみ) か共通アイコンを出す
+        /// 配置中モデルとアイテム一覧で同じサムネイルを使う
         /// </summary>
         public Texture2D GetModelThum(StudioModelStatWrapper model)
         {
             var fileName = model?.infoWrapper?.fileName;
-
-            var menu = GetMenu(fileName);
-            if (menu != null)
-            {
-                var thum = TextureManager.instance.GetTexture(menu.iconName, menu.iconData);
-                if (thum != null)
-                {
-                    return thum;
-                }
-            }
-
             if (IsBgObjectModelFileName(fileName))
             {
-                var thumbnailFileName = GetBgObjectInfo(fileName)?.thumbnailFileName;
-                if (!string.IsNullOrEmpty(thumbnailFileName))
-                {
-                    var thumbnail = TextureManager.instance.GetTexture(thumbnailFileName);
-                    if (thumbnail != null)
-                    {
-                        return thumbnail;
-                    }
-                }
-                return PluginInfo.BgObjectIconTexture;
+                return GetBgObjectThum(fileName, GetBgObjectInfo(fileName));
             }
 
-            return null;
+            var menu = GetMenu(fileName);
+            if (!string.IsNullOrEmpty(menu?.iconName))
+            {
+                return TextureManager.instance.GetTexture(menu.iconName, menu.iconData);
+            }
+            return TextureManager.instance.modelThumbnails.Get(menu?.fileName ?? fileName);
+        }
+
+        internal Texture2D GetBgObjectThum(string fileName, BgObjectInfo info)
+        {
+            var manager = TextureManager.instance;
+            var texture = string.IsNullOrEmpty(info?.thumbnailFileName)
+                ? manager.modelThumbnails.Get(fileName)
+                : manager.GetTexture(info.thumbnailFileName);
+            return texture != null ? texture : PluginInfo.BgObjectIconTexture;
+        }
+
+        internal void CaptureMissingThumbnail(string fileName, GameObject model)
+        {
+            var info = GetBgObjectInfo(fileName);
+            if (!string.IsNullOrEmpty(info?.thumbnailFileName)) return;
+            if (info == null && !string.IsNullOrEmpty(GetMenu(fileName)?.iconName)) return;
+            TextureManager.instance.modelThumbnails.CaptureOnce(fileName, model);
         }
 
         private MenuInfo GetOrLoadOfficialMenu(string menuFileName)

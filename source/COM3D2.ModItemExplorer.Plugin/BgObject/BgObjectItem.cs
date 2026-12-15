@@ -22,29 +22,16 @@ namespace COM3D2.ModItemExplorer.Plugin
         {
             get
             {
-                if (_thum != null)
-                {
-                    return _thum;
-                }
+                if (_thum != null) return _thum;
 
-                var thumbnailFileName = info?.thumbnailFileName;
-                if (!string.IsNullOrEmpty(thumbnailFileName))
+                var fileName = (this as IModelItem)?.model?.infoWrapper?.fileName;
+                if (fileName == null && info != null)
                 {
-                    // 読み込み完了までは null が返るので、その間は共通アイコンで埋めて次のフレームで引き直す
-                    var texture = textureManager.GetTexture(thumbnailFileName);
-                    if (texture == null)
-                    {
-                        return PluginInfo.BgObjectIconTexture;
-                    }
-                    _thum = texture;
-                    return _thum;
+                    fileName = info.isOfficial ? info.officialAssetName
+                        : info.assetBundleName + BgObjectAssetLoader.AssetBgExtension;
                 }
-
-                _thum = PluginInfo.BgObjectIconTexture;
-                return _thum;
+                return modItemManager.GetBgObjectThum(fileName, info);
             }
-            // 既定の setter は旧テクスチャを Destroy するが、ここは全アイテム共有のアイコンか
-            // TextureManager のキャッシュが持つサムネイルなので破棄してはいけない
             set => _thum = value;
         }
     }

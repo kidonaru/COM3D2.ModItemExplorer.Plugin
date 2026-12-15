@@ -130,6 +130,7 @@
     <Compile Include="Manager\ManagerBase.cs" />
     <Compile Include="Manager\ModItemManager.cs" />
     <Compile Include="Manager\TempPresetManager.cs" />
+    <Compile Include="Manager\ModelThumbnailCache.cs" />
     <Compile Include="Manager\TextureManager.cs" />
     <Compile Include="Manager\WindowManager.cs" />
     <Compile Include="MTEHack\AnimationLayerInfoField.cs" />

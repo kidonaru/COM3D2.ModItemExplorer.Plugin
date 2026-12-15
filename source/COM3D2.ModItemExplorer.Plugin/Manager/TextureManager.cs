@@ -12,6 +12,8 @@ namespace COM3D2.ModItemExplorer.Plugin
         private Dictionary<string, Texture2D> _textureCache = new Dictionary<string, Texture2D>(1024);
         private HashSet<string> _requestTextureFileNameSet = new HashSet<string>();
 
+        internal readonly ModelThumbnailCache modelThumbnails = new ModelThumbnailCache();
+
         private static TextureManager _instance;
         public static TextureManager instance
         {
@@ -165,6 +167,7 @@ namespace COM3D2.ModItemExplorer.Plugin
                 }
             }
             _textureCache.Clear();
+            modelThumbnails.Clear();
         }
     }
 }

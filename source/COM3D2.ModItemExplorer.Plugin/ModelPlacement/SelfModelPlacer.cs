@@ -1021,7 +1021,10 @@ namespace COM3D2.ModItemExplorer.Plugin
                 // 一括操作中は選択の切り替えも履歴の登録も行わない（Undo 履歴を汚さないため）
                 if (!isBatching)
                 {
-                    // 配置直後は操作対象にする（3D 上のハイライトと一覧の選択表示を一致させる）
+                    if (visible)
+                    {
+                        ModItemManager.instance.CaptureMissingThumbnail(fileName, modelGo);
+                    }
                     selectedModel = wrapper;
 
                     history.RegisterCreate(wrapper, history.TryCaptureState(wrapper));
