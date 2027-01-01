@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Xml.Serialization;
 using COM3D2.MotionTimelineEditor;
 using UnityEngine;
@@ -1711,9 +1712,10 @@ namespace COM3D2.ModItemExplorer.Plugin
 
                 // 書き込み途中の例外で既存ファイルを壊さないよう、一時ファイル経由で置き換える
                 var serializer = new XmlSerializer(typeof(ModelPlacementPreset));
-                using (var stream = new FileStream(tempPath, FileMode.Create))
+                // 理由は ConfigManager.SaveConfigXml と同じ（UTF-8 を明示する）
+                using (var writer = new StreamWriter(tempPath, false, new UTF8Encoding(false)))
                 {
-                    serializer.Serialize(stream, preset);
+                    serializer.Serialize(writer, preset);
                 }
 
                 if (File.Exists(path))
