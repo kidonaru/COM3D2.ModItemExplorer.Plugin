@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Xml.Serialization;
 using COM3D2.MotionTimelineEditor;
 using UnityEngine;
@@ -81,9 +82,11 @@ namespace COM3D2.ModItemExplorer.Plugin
 
                 var path = PluginUtils.ConfigPath;
                 var serializer = new XmlSerializer(typeof(Config));
-                using (var stream = new FileStream(path, FileMode.Create))
+                // Stream に直接書くと Unity 5.6 の Mono はシステムの文字コードを使い、
+                // 日本語以外の Windows では日本語が「?」になって読み込めなくなるため、UTF-8 を明示する
+                using (var writer = new StreamWriter(path, false, new UTF8Encoding(false)))
                 {
-                    serializer.Serialize(stream, config);
+                    serializer.Serialize(writer, config);
                 }
             }
             catch (Exception e)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Xml.Serialization;
 using COM3D2.MotionTimelineEditor;
 using UnityEngine;
@@ -149,9 +150,10 @@ namespace COM3D2.ModItemExplorer.Plugin
                 _history.version = ItemHistory.CurrentVersion;
 
                 var serializer = new XmlSerializer(typeof(ItemHistory));
-                using (var stream = new FileStream(tempPath, FileMode.Create))
+                // 理由は ConfigManager.SaveConfigXml と同じ（UTF-8 を明示する）
+                using (var writer = new StreamWriter(tempPath, false, new UTF8Encoding(false)))
                 {
-                    serializer.Serialize(stream, _history);
+                    serializer.Serialize(writer, _history);
                 }
 
                 // 書き込み途中で落ちても既存の履歴を壊さないよう、書き上げてから差し替える
